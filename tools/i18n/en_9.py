@@ -19,3 +19,13 @@ T={
 }
 T['アプリの版 __VERSION__']='App version __VERSION__'
 T.update({'コードの構成音・スケールの音':'Chord tones and scale notes','スケールの速さ':'Scale speed','両方':'Both','速さ ♩=':'Speed ♩=','音名の表記':'Note names','ドレミ':'Do Re Mi'})
+T.update({
+'2分':'Half','32分':'32nd','3連':'Triplet',
+'<span class="nt">♩</span> 4分':'<span class="nt">♩</span> Quarter',
+'<span class="nt">♫</span> 8分':'<span class="nt">♫</span> 8th',
+'<span class="nt">♪</span> 8分':'<span class="nt">♪</span> 8th',
+'<span class="nt">♬</span> 16分':'<span class="nt">♬</span> 16th',
+'<span class="nt n3">♩♩♩</span> 3連':'<span class="nt n3">♩♩♩</span> Triplet',
+'<span class="nt n3">♪♪♪</span> 3連':'<span class="nt n3">♪♪♪</span> Triplet',
+'<span class="nt n3">♬♬♬</span> 3連':'<span class="nt n3">♬♬♬</span> Triplet',
+})

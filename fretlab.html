@@ -122,7 +122,9 @@ input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
 .pend svg{display:block;width:100%;height:auto;overflow:visible}
 .pend-arc{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round}
 .pend-rod{stroke:var(--pend);stroke-width:7;stroke-linecap:round}
-.pend-w{fill:#fff;stroke:color-mix(in srgb,var(--fg) 14%,transparent);stroke-width:1;filter:drop-shadow(0 3px 4px rgba(0,0,0,.28))}
+.pend-w{fill:#fff;stroke:color-mix(in srgb,var(--fg) 14%,transparent);stroke-width:1}
+.pend-ws{fill:rgba(0,0,0,.16)}
+#pendArm{will-change:transform}
 .pend-pivot{fill:var(--fg)}
 .pend-box{position:relative;width:100%;display:flex;justify-content:center}
 .pend-color-btn{position:absolute;top:-6px;right:-6px;z-index:3;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;padding:0;color:var(--fg)}
@@ -350,7 +352,8 @@ input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
 .chord-name{font-family:var(--display);font-weight:400;font-size:72px;line-height:.95}
 .tones{display:flex;gap:6px;flex-wrap:wrap}
 .sc-speed{min-width:200px}.sc-speed input{width:100%}
-html{touch-action:manipulation}
+html{touch-action:manipulation;overflow-x:clip}
+body{overflow-x:clip}
 button,.btn,.chip,a,label,select,input{touch-action:manipulation}
 .tone{display:flex;flex-direction:column;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-width:48px}
 .tone b{font-family:var(--display);font-size:20px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
@@ -1036,7 +1039,7 @@ el.addEventListener('animationend',e=>{if(e.target===el&&e.animationName==='intr
         <div class="pend" id="pend">
           <svg viewBox="0 0 280 232" aria-label="振り子（おもりを上下にドラッグでテンポ変更）">
             <path class="pend-arc" id="pendArc" d="M28 54 A205 205 0 0 1 252 54"/>
-            <g id="pendArm"><line class="pend-rod" x1="140" y1="220" x2="140" y2="14"/><circle class="pend-w" id="pendW" cx="140" cy="110" r="16"/></g>
+            <g id="pendArm"><line class="pend-rod" x1="140" y1="220" x2="140" y2="14"/><circle class="pend-ws" id="pendWs" cx="140" cy="113" r="16.5"/><circle class="pend-w" id="pendW" cx="140" cy="110" r="16"/></g>
             <circle class="pend-pivot" cx="140" cy="220" r="5"/>
           </svg>
         </div>
@@ -1074,9 +1077,7 @@ el.addEventListener('animationend',e=>{if(e.target===el&&e.animationName==='intr
         </div>
         <div id="clickOpts" class="stack">
         <div><span class="label">音符</span>
-          <div class="seg" id="subSeg">
-            <button data-v="1"><span class="nt">♩</span> 4分</button><button data-v="2"><span class="nt">♫</span> 8分</button><button data-v="3"><span class="nt n3">♪♪♪</span> 3連</button><button data-v="4"><span class="nt">♬</span> 16分</button>
-          </div></div>
+          <div class="seg" id="subSeg"></div></div>
         <label class="check"><input type="checkbox" id="accentChk"> 1拍目にアクセント</label>
         </div>
         <div><span class="label">音量</span><input type="range" id="volRange" min="0" max="100" value="70" aria-label="音量"></div>
@@ -2312,12 +2313,12 @@ function setRhythm(v){
 /* 振り子：拍の瞬間に端まで振れ、本物と同じく端でゆっくり・中央で速く動く。おもりの高さ＝テンポ（上ほど遅い） */
 const PD={last:null,dur:.6,dir:1,ang:0,raf:0,AMP:32};
 const PY0=36,PY1=186,lnLo=Math.log(30),lnHi=Math.log(260);
-function pendWeight(){ const w=$('#pendW'); if(!w) return; const f=(Math.log(M.bpm)-lnLo)/(lnHi-lnLo); w.setAttribute('cy',(PY0+f*(PY1-PY0)).toFixed(1)); }
+function pendWeight(){ const w=$('#pendW'); if(!w) return; const f=(Math.log(M.bpm)-lnLo)/(lnHi-lnLo); w.setAttribute('cy',(PY0+f*(PY1-PY0)).toFixed(1)); const sh=$('#pendWs'); if(sh) sh.setAttribute('cy',(PY0+f*(PY1-PY0)+3).toFixed(1)); }
 /* 振り幅：棒の先が画面の左右の端（少し内側）まで届く角度。画面の大きさが変わるたびに計算し直す */
 function pendAmp(){
   const svg=$('#pend svg'); if(!svg) return; const r=svg.getBoundingClientRect(); if(!r.width) return;
   const k=r.width/280, px=r.left+140*k, W=document.documentElement.clientWidth||innerWidth;
-  const reach=Math.min(px,W-px)-8, len=209.5*k;
+  const reach=Math.min(px,W-px)-14, len=209.5*k;
   PD.AMP=Math.max(32,Math.min(75,Math.asin(Math.min(1,reach/len))*180/Math.PI));
   const R=200, a=PD.AMP*Math.PI/180, dx=(R*Math.sin(a)).toFixed(1), y=(220-R*Math.cos(a)).toFixed(1);
   $('#pendArc').setAttribute('d',`M${(140-dx).toFixed(1)} ${y} A${R} ${R} 0 0 1 ${(140+ +dx).toFixed(1)} ${y}`);
@@ -2349,8 +2350,23 @@ function initPend(){
 (function initMetro(){
   // 拍子：分子（拍の数）と分母（1拍の音符）を別々のダイヤルで。テンポ（BPM）は分母の音符の速さ
   const NUMS=[...Array(16)].map((_,i)=>i+1), DENS=[2,4,8,16];
+  // 音符の選び方：拍子の分母（1拍の音符）より細かい音符だけを出す。6/8 で「8分」を選ぶと1小節に6回（拍ごとに1回）
+  const SUBS={2:[[1,'2分'],[2,'<span class="nt">♩</span> 4分'],[4,'<span class="nt">♫</span> 8分'],[3,'<span class="nt n3">♩♩♩</span> 3連']],
+    4:[[1,'<span class="nt">♩</span> 4分'],[2,'<span class="nt">♫</span> 8分'],[3,'<span class="nt n3">♪♪♪</span> 3連'],[4,'<span class="nt">♬</span> 16分']],
+    8:[[1,'<span class="nt">♪</span> 8分'],[2,'<span class="nt">♬</span> 16分'],[3,'<span class="nt n3">♬♬♬</span> 3連']],
+    16:[[1,'<span class="nt">♬</span> 16分'],[2,'32分'],[3,'3連']]};
+  const drawSub=(oldDen,d)=>{
+    const opts=SUBS[d]||SUBS[4];
+    // 分母を変えても、同じ長さの音符（例：4/4 の 8分 → 6/8 の 8分）を選んだままにする
+    let v=M.sub; if(oldDen&&oldDen!==d&&v!==3){ const note=oldDen*v, nv=note/d; v=opts.some(o=>o[0]===nv)?nv:1; }
+    if(!opts.some(o=>o[0]===v)) v=1;
+    M.sub=v; M.subI=0;
+    $('#subSeg').innerHTML=opts.map(([k,l])=>`<button data-v="${k}">${l}</button>`).join('');
+    segInit($('#subSeg'),v,x=>{M.sub=+x;M.subI=0;});
+  };
   const setSig=(n,d,from)=>{
-    M.beats=n; M.den=d; M.beat=0; M.subI=0; store.set('beats',n); store.set('den',d);
+    const oldDen=M.den;
+    M.beats=n; M.den=d; M.beat=0; M.subI=0; store.set('beats',n); store.set('den',d); drawSub(oldDen,d);
     $('#sigTop').textContent=n; $('#sigBot').textContent=d; drawBeats();
     if(from!=='top') dialTop.set(n); if(from!=='bot') dialBot.set(d);
   };
@@ -2380,7 +2396,6 @@ function initPend(){
   const dialBot=makeDial($('#dialBot'),DENS,v=>setSig(M.beats,v,'bot'));
   setSig(Math.min(16,Math.max(1,M.beats)),DENS.includes(M.den)?M.den:4); showSig();
   $('#accentChk').checked=M.accent;
-  segInit($('#subSeg'),1,v=>{M.sub=+v;M.subI=0;});
   const ss=$('#soundSel'); SOUNDS.forEach((s,i)=>ss.add(new Option(s.name,i))); ss.value=M.sound;
   ss.addEventListener('change',()=>{M.sound=+ss.value;store.set('sound4',SOUNDS[M.sound].id);metroHit(M.sound,ac().currentTime+0.02,1,M.vol);});
   $('#sndBtn').addEventListener('click',()=>{M.sound=(M.sound+1)%SOUNDS.length;ss.value=M.sound;store.set('sound4',SOUNDS[M.sound].id);metroHit(M.sound,ac().currentTime+0.02,1,M.vol);flashTerm(SOUNDS[M.sound].name);});
