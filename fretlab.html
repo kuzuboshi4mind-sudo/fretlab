@@ -845,8 +845,9 @@ details summary{cursor:pointer;color:var(--muted);font-size:13.5px}
 .intro .wm b{background:linear-gradient(180deg,var(--cobalt-a),var(--cobalt-b));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:inherit}
 .intro .wm span{background:linear-gradient(180deg,var(--gold-a),var(--gold-b));-webkit-background-clip:text;background-clip:text;color:transparent}
 .intro .sb{font-family:var(--serif);font-size:12px;letter-spacing:.5em;padding-left:.5em;color:var(--muted);opacity:0;animation:intro-word 0.72s ease 1.14s forwards}
-/* はじめるボタン：描き終わったころにふわっと出る */
+/* はじめるボタン：今は表示しない（描き終わると自動で始まる） */
 .intro-go{margin-top:22px;font-family:var(--serif);font-size:17px;font-weight:700;letter-spacing:.5em;padding:13px 30px 13px calc(30px + .5em);border-radius:999px;border:0;cursor:pointer;color:#1a140a;background:linear-gradient(180deg,var(--gold-a),var(--gold-b));box-shadow:0 8px 22px color-mix(in srgb,var(--gold-b) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.45);opacity:0;animation:intro-btn .8s cubic-bezier(.2,.7,.2,1) 1.5s forwards;transition:transform .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent}
+.intro-go{display:none}
 .intro-go:active{transform:scale(.96)}
 .intro-go:focus-visible{outline:2px solid var(--cobalt-a);outline-offset:4px}
 .intro-go[disabled]{cursor:default}
@@ -981,10 +982,10 @@ details summary{cursor:pointer;color:var(--muted);font-size:13.5px}
   </svg>
   <div class="wm"><b>FRET</b><span>LAB</span></div>
   <div class="sb">ギター練習帳</div>
-  <button type="button" class="intro-go" id="introGo">はじめる</button>
+  <button type="button" class="intro-go" id="introGo" tabindex="-1" aria-hidden="true">はじめる</button>
 </div>
 <script>(function(){const el=document.getElementById('intro');window.__introT0=performance.now();
-// オープニングは開くたびに出す（「はじめる」で入る）
+// オープニングは開くたびに出す（描き終わると自動で始まる。タップするとすぐ始まる）
 el.addEventListener('animationend',e=>{if(e.target===el&&e.animationName==='intro-out')el.remove();});})();</script>
 <div class="botanic" aria-hidden="true"></div>
 <div class="wrap">
@@ -5065,7 +5066,7 @@ async function aiSend(text){
   // まれに（30回に1回）リンゴが3つ上から落ちて、「はじめる」の少し下にドサッと着地する（転がらない）
   const apples=()=>{
     const box=document.getElementById('introWind'); if(!box) return;
-    const W=innerWidth, H=innerHeight, gb=go.getBoundingClientRect(), ground=Math.min(H-12,gb.bottom+76);   // リンゴの上が「はじめる」より少し下に来る高さ
+    const W=innerWidth, H=innerHeight, sb=(el.querySelector('.sb')||el.querySelector('.wm')||go).getBoundingClientRect(), ground=Math.min(H-12,sb.bottom+110);   // 「ギター練習帳」の少し下を地面に
     const svg=i=>`<svg viewBox="0 0 64 64"><defs>
       <radialGradient id="apB${i}" cx=".38" cy=".42" r=".7"><stop offset="0" stop-color="#e8483a"/><stop offset=".55" stop-color="#c62a22"/><stop offset=".85" stop-color="#9c1a18"/><stop offset="1" stop-color="#7c1213"/></radialGradient>
       <radialGradient id="apY${i}" cx=".62" cy=".2" r=".45"><stop offset="0" stop-color="#e9b84a" stop-opacity=".85"/><stop offset=".6" stop-color="#d9772e" stop-opacity=".35"/><stop offset="1" stop-color="#c62a22" stop-opacity="0"/></radialGradient>
@@ -5108,17 +5109,33 @@ async function aiSend(text){
       ],{duration:dur,delay,fill:'both'});
     });
   };
-  let started=false;
-  go.addEventListener('click',()=>{
-    if(started) return; started=true; go.disabled=true;
-    try{ sound(); }catch(e){}
+  let started=false, leaveT=0, goneT=0;
+  // 音：タップで始めたときは鳴らす。自動で始まったときは、音が出せる状態のときだけ鳴らす
+  // （iPhone はタップの前は音が出せない。あとでまとめて鳴らないよう、すぐ出せないときは鳴らさない）
+  const trySound=gesture=>{
+    if(gesture){ try{ sound(); }catch(e){} return; }
+    try{ const c=ac(), t0=performance.now(); if(c.state==='running'){ sound(); return; }
+      c.resume().then(()=>{ if(c.state==='running'&&performance.now()-t0<300) sound(); }).catch(()=>{}); }catch(e){}
+  };
+  const start=gesture=>{
+    if(started) return; started=true; go.disabled=true; clearTimeout(autoT);
+    trySound(gesture);
     const bf=!calm&&(Math.random()<.1||/[?&]butterfly/.test(location.search));
     const ap=!calm&&(Math.random()<1/30||/[?&]apple/.test(location.search));
     const extra=ap?2200:bf?400:0;   // 蝶やリンゴのときは少しだけ長く見せる
     if(!calm){ el.classList.add('blow'); if(ap) el.classList.add('shake'); strings(); wind(ap); if(bf) butterfly(); if(ap) apples(); }
-    setTimeout(()=>el.classList.add('leaving'),calm?500:1900+extra);
-    setTimeout(()=>{ if(el.isConnected) el.remove(); },calm?1200:2800+extra);
+    leaveT=setTimeout(()=>el.classList.add('leaving'),calm?500:1900+extra);
+    goneT=setTimeout(()=>{ if(el.isConnected) el.remove(); },calm?1200:2800+extra);
+  };
+  // 描き終わったころ（開いてから約2秒）に自動で始まる
+  const wait=Math.max(0,(calm?300:2000)-(performance.now()-(window.__introT0||performance.now())));
+  const autoT=setTimeout(()=>start(false),wait);
+  // 待たずにタップしたらすぐ始まる（音も鳴る）。始まってからのタップは、すぐ閉じる
+  el.addEventListener('pointerdown',()=>{
+    if(!started){ start(true); return; }
+    clearTimeout(leaveT); clearTimeout(goneT); el.classList.add('leaving'); setTimeout(()=>{ if(el.isConnected) el.remove(); },650);
   });
+  go.addEventListener('click',()=>start(true));
 })();
 
 /* ---------- PWA ---------- */
