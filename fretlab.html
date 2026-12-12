@@ -387,6 +387,10 @@ button,.btn,.chip,a,label,select,input{touch-action:manipulation}
 .diagram .bar{fill:var(--fg);opacity:.85}
 .diagram .dot circle{stroke:none}
 .diagram .dot text{font-size:7.5px}
+.diagram .dot text.fg{font-size:8.5px;font-weight:700}
+.fing-row{font-size:12.5px;letter-spacing:.08em;display:flex;gap:6px;justify-content:center;align-items:baseline}
+.fing-row span{font-size:10.5px;color:var(--muted);letter-spacing:0;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.dot-mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-block:6px 10px}
 
 /* scales */
 .scale-info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
@@ -1148,6 +1152,7 @@ el.addEventListener('animationend',e=>{if(e.target===el&&e.animationName==='intr
       <div class="chord-name" id="chordName">C</div>
       <div><div class="label" id="chordTypeName">メジャー</div><div class="tones" id="chordTones"></div></div>
     </div>
+    <div class="dot-mode"><span class="label">ダイアグラムの丸</span><div class="seg" id="dotMode"><button data-v="finger">指（人・中・薬・小）</button><button data-v="degree">度数</button></div></div>
     <div class="voicings" id="voicings"></div>
     <h3 style="font-size:16px;margin-block:24px 8px">指板上の構成音</h3>
     <div class="board-scroll" id="chordBoard"></div>
@@ -2697,6 +2702,30 @@ const kindOf=semi=>semi===0?'root':(semi===3||semi===4)?'third':semi===7?'fifth'
 
 /* ---------- chords ---------- */
 const C={root:store.get('cRoot',0),type:store.get('cType','maj')};
+// 左手の運指：人＝人差し指(1)・中＝中指(2)・薬＝薬指(3)・小＝小指(4)
+const FINGER=['',...'人中薬小'];
+const DOT={label:store.get('cDot','finger')};   // ダイアグラムの丸の中：finger＝指、degree＝度数
+// 押さえ方から指を決める。セーハ（ダイアグラムに帯が出る形）は人差し指で、残りはフレットの低い順に中・薬・小
+function chordFingers(frets,root,type){
+  if(!frets) return null;
+  const out=frets.map(f=>f===null?null:f===0?0:-1), fretted=frets.map((f,i)=>({f,i})).filter(x=>x.f>0);
+  if(!fretted.length) return out;
+  const mn=Math.min(...fretted.map(x=>x.f)), idx=frets.map((f,i)=>f===mn?i:-1).filter(i=>i>=0);
+  let barre=false;
+  if(idx.length>=2){ const a=idx[0], b=idx[idx.length-1], isOpen=OPEN[root]&&OPEN[root][type]&&OPEN[root][type].join()===frets.join();
+    const ok=frets.slice(a,b+1).every(f=>f!==null&&f>=mn);
+    barre=ok&&!isOpen&&(!frets.includes(0)||fretted.length>4);   // 開放弦がある形（D・A・Em など）はセーハしない。指が足りないときだけまとめて押さえる
+    if(barre) for(let i=a;i<=b;i++) if(frets[i]===mn) out[i]=1; }
+  const rest=fretted.filter(x=>out[x.i]===-1).sort((x,y)=>x.f-y.f||x.i-y.i);
+  let prev=barre?1:0;
+  rest.forEach((x,k)=>{ const left=rest.length-k-1; let fg=Math.max(prev+1,x.f-mn+1); fg=Math.min(fg,4-left,4); if(fg<=prev) fg=Math.min(4,prev+1); out[x.i]=fg; prev=fg; });
+  return out;
+}
+// 運指の行（低い弦から）：「× 薬 中 ○ 人 ○」
+function fingerRow(v,root,type){
+  const frets=Array.isArray(v)?v:v.frets; const fg=chordFingers(frets,root,type); if(!fg) return '';
+  return `<div class="fing-row"><span>指</span>${fg.map(x=>x===null?'×':x===0?'○':FINGER[x]).join(' ')}</div>`;
+}
 function diagram(v,root,type){
   // 横向き：左がナット（ヘッド側）、上が1弦・下がいちばん低い弦（タブ譜や指板と同じ向き）
   const t=tun(), n=t.length, frets=Array.isArray(v)?v:v.frets||null;
@@ -2711,16 +2740,17 @@ function diagram(v,root,type){
   if(frets&&INS==='guitar'&&(base>1||played.length&&mn>0)){
     const idx=frets.map((f,i)=>f===mn?i:-1).filter(i=>i>=0);
     if(idx.length>=2){const a=idx[0],b=idx[idx.length-1];
-      if(frets.slice(a,b+1).every(f=>f!==null&&f>=mn)&&mn>0&&!(OPEN[root]&&OPEN[root][type]&&OPEN[root][type].join()===frets.join())){
+      if(frets.slice(a,b+1).every(f=>f!==null&&f>=mn)&&mn>0&&!(OPEN[root]&&OPEN[root][type]&&OPEN[root][type].join()===frets.join())&&(!frets.includes(0)||played.length>4)){   // 開放弦がある形にはセーハの帯を出さない
         const cx=(fx(mn-base)+fx(mn-base+1))/2;
         s+=`<rect class="bar" x="${cx-7.5}" y="${sy(b)-7.5}" width="15" height="${sy(a)-sy(b)+15}" rx="7.5"/>`;}}
   }
   if(frets) frets.forEach((f,i)=>{ if(f===null){const y=sy(i);s+=`<g class="x"><line x1="11" y1="${y-4}" x2="19" y2="${y+4}"/><line x1="19" y1="${y-4}" x2="11" y2="${y+4}"/></g>`;} });
+  const fing=DOT.label==='finger'?chordFingers(frets,root,type):null;
   notes.forEach(x=>{
     const y=sy(x.s), semi=((t[x.s]+x.f-root)%12+12)%12;
     if(x.f===0&&frets){s+=`<circle class="mk" data-s="${x.s}" data-f="0" cx="15" cy="${y}" r="4.5"/>`;return;}
     const cx=x.f===0?15:(fx(x.f-base)+fx(x.f-base+1))/2;
-    s+=`<g class="dot k-${kindOf(semi)}" data-s="${x.s}" data-f="${x.f}"><circle cx="${cx}" cy="${y}" r="7.5"/><text x="${cx}" y="${y}">${chordDeg(semi,type)}</text></g>`;
+    s+=`<g class="dot k-${kindOf(semi)}" data-s="${x.s}" data-f="${x.f}"><circle cx="${cx}" cy="${y}" r="7.5"/><text x="${cx}" y="${y}"${fing&&fing[x.s]>0?' class="fg"':''}>${fing&&fing[x.s]>0?FINGER[fing[x.s]]:chordDeg(semi,type)}</text></g>`;
   });
   return s+'</svg>';
 }
@@ -2749,7 +2779,7 @@ function renderChord(){
   const bass=isBass();
   if(std){
     const d=document.createElement('div'); d.className='card voicing featured';
-    d.innerHTML=`<div class="feat-badge">${bass?'基本のアルペジオ':'定番フォーム'}</div><div class="feat-body">${diagram(std,r,ch.id)}<div class="feat-info"><div class="feat-name"></div><div class="vl">${std.label}</div><div class="tab-str">${shapeStr(std)}</div>${strNotes(std,r)}<p class="msg">${bass?'ルートから構成音を順に弾く、まず覚えたい形です。':'いちばんよく使われる、まず覚えたい押さえ方です。'}</p><button class="btn primary">▶ 鳴らす</button></div></div>`;
+    d.innerHTML=`<div class="feat-badge">${bass?'基本のアルペジオ':'定番フォーム'}</div><div class="feat-body">${diagram(std,r,ch.id)}<div class="feat-info"><div class="feat-name"></div><div class="vl">${std.label}</div><div class="tab-str">${shapeStr(std)}</div>${fingerRow(std,r,ch.id)}${strNotes(std,r)}<p class="msg">${bass?'ルートから構成音を順に弾く、まず覚えたい形です。':'いちばんよく使われる、まず覚えたい押さえ方です。'}</p><button class="btn primary">▶ 鳴らす</button></div></div>`;
     d.querySelector('.feat-name').textContent=fullName;
     d.querySelector('button').addEventListener('click',()=>playShape(std)); el.appendChild(d);
   }
@@ -2757,7 +2787,7 @@ function renderChord(){
   const grid=document.createElement('div'); grid.className='vgrid'; el.appendChild(grid);
   rest.forEach(v=>{
     const d=document.createElement('div'); d.className='card voicing'+(v.fam==='tri'?' tri':'');
-    d.innerHTML=`<div class="vpos">${v.pos===0?'開放':v.pos+'フレット'}</div>${diagram(v,r,ch.id)}<div class="tab-str">${shapeStr(v)}</div>${strNotes(v,r)}<div class="vl">${v.label}</div><button class="btn">▶ 鳴らす</button>`;
+    d.innerHTML=`<div class="vpos">${v.pos===0?'開放':v.pos+'フレット'}</div>${diagram(v,r,ch.id)}<div class="tab-str">${shapeStr(v)}</div>${fingerRow(v,r,ch.id)}${strNotes(v,r)}<div class="vl">${v.label}</div><button class="btn">▶ 鳴らす</button>`;
     d.querySelector('button').addEventListener('click',()=>playShape(v)); grid.appendChild(d);
   });
   const set=new Set(ch.iv.map(i=>(r+i)%12)); if(cus&&CUSTOM.bass!=null) set.add(CUSTOM.bass);
@@ -2778,6 +2808,7 @@ function renderChord(){
     CUSTOM=c; C.custom=true; msg.className='msg'; msg.textContent=''; store.set('cCustom',txt); renderChord(); };
   $('#chordFreeForm').addEventListener('submit',e=>{ e.preventDefault(); applyFree($('#chordFree').value); $('#chordFree').blur(); });
   { const saved=store.get('cCustom',''); if(saved){ $('#chordFree').value=saved; const c=parseChordName(saved); if(c){ CUSTOM=c; C.custom=true; } } }
+  segInit($('#dotMode'),DOT.label,v=>{ DOT.label=v; store.set('cDot',v); renderChord(); try{renderProg();}catch(e){} try{renderSong();}catch(e){} });
   renderChord(); instHooks.push(renderChord);
 })();
 

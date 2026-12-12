@@ -29,3 +29,5 @@ T.update({
 '<span class="nt n3">♪♪♪</span> 3連':'<span class="nt n3">♪♪♪</span> Triplet',
 '<span class="nt n3">♬♬♬</span> 3連':'<span class="nt n3">♬♬♬</span> Triplet',
 })
+T.update({'ダイアグラムの丸':'Diagram dots','指（人・中・薬・小）':'Fingers (1–4)','人中薬小':'1234',
+'<div class="fing-row"><span>指</span>${fg.map(x=>x===null?\'×\':x===0?\'○\':FINGER[x]).join(\' \')}</div>':'<div class="fing-row"><span>Finger</span>${fg.map(x=>x===null?\'×\':x===0?\'○\':FINGER[x]).join(\' \')}</div>'})
