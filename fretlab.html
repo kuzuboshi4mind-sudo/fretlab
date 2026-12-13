@@ -1029,7 +1029,7 @@ el.addEventListener('animationend',e=>{if(e.target===el&&e.animationName==='intr
     <button class="tab" role="tab" data-tab="songs">弾語り練習</button>
     <button class="tab" role="tab" data-tab="tab">TAB</button>
     <button class="tab" role="tab" data-tab="log">マイ記録</button>
-    <button class="tab" role="tab" data-tab="ai">レッスンコーチ</button>
+    <button class="tab" role="tab" data-tab="ai" hidden>レッスンコーチ</button><!-- レッスンコーチ（AI先生）は一旦非表示。戻すときは hidden を外し、TABS に 'ai' を足す -->
     <button class="tab" role="tab" data-tab="tips">ヒント</button>
   </nav>
 
@@ -2003,7 +2003,7 @@ const ABOUT_HTML=`<p>Fretlab（フレットラボ）は、ギター・ウクレ�
 { const pt=window.__fretPrefs&&window.__fretPrefs.theme, st=store.get('theme',null); if(pt&&(!st||st==='walnut')) setTheme(pt); }   // クッキーからだけ戻せたとき・名前を変えた色は、保存し直す
 darkMQ.addEventListener('change',paintTheme); paintTheme();
 
-const TABS=['metronome','tuner','chords','progressions','fretboard','scales','songs','tab','log','ai','tips'];
+const TABS=['metronome','tuner','chords','progressions','fretboard','scales','songs','tab','log','tips'];   // 'ai'（レッスンコーチ）は一旦非表示
 function showTab(id){
   if(!TABS.includes(id)) id='metronome';
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===id)));
